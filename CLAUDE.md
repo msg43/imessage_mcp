@@ -129,11 +129,11 @@ commit.
 
 A new session should get the project's direction from `GAMEPLAN.md` for a few thousand tokens, instead of carrying the history in a long conversation. That only works if the file is short, keeps everything that still shapes future work, and is updated on a schedule.
 
-**What goes in it** (about 200 lines in all, roughly 6K tokens)
+**What goes in it** (at most 30,000 characters in all; check with `wc -m GAMEPLAN.md`)
 - The goal, and the current state in a few lines.
 - **Strategy and constraints:** the approach and why it was chosen, the rules that must not be broken, and the known pitfalls. This section is required.
 - What is in progress, the next three steps, and decisions still open (each with its owner).
-- Decisions taken, each with its reason and date, so a restarted session does not re-argue them.
+- One line for each decision that still shapes current work, with its date, pointing to `docs/decisions.md`.
 - Where to look for detail (code map, changelog, archive sections by heading and line).
 
 **Keep or archive test:** if something still shapes future work (a strategy, a constraint, a decision's reason, an unresolved item, a pitfall that could recur), it stays in `GAMEPLAN.md`. Only finished work, evidence and superseded material move to `CHANGELOG.md` or `docs/archive/`, and the opening section links to it. When in doubt, keep the one-line version and link the detail.
@@ -144,7 +144,7 @@ A new session should get the project's direction from `GAMEPLAN.md` for a few th
 - When the context advisory fires (400K tokens), as a checkpoint.
 - Resolved items leave in the same update, so the file does not grow.
 
-**Size check:** if the file is past about 200 lines or 30K tokens, archive per the test above before doing anything else. Each time you archive, read what you removed once and confirm nothing that still shapes future work went with it.
+**Size check:** if the file is past 30,000 characters (`wc -m GAMEPLAN.md`), archive per the test above before doing anything else. Each time you archive, read what you removed once and confirm nothing that still shapes future work went with it.
 
 # Keep sessions cheap to start and to run
 
