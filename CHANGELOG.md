@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-03 — The search page password minimum is 8 characters, down from 12
+
+The owner asked for it while resetting a forgotten password. `MIN_PASSWORD_CHARS`
+in `src/imsg/search_page/auth.py`; a new test checks 7 is refused and 8 accepted.
+The page is local-network only with throttled scrypt logins. Takes effect on the
+mini after a pull; `set-password` reads it, the running server needs no restart.
+
 ## 2026-11-23 — The backup check reports a missing volume, and the unreadable-table list includes sequences
 
 QA of the entry below found two defects, both confirmed by running them.

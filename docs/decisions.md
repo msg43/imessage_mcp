@@ -20,6 +20,12 @@ Entry format:
 - **What was built:** <commit, file or "not built yet">
 ```
 
+## 2026-12-03: the search page password minimum is 8 characters
+
+- **Decided by:** Matthew Greer
+- **Why:** 12 was more than he wanted to type for a page reachable only on the home network, where logins are throttled and hashed with scrypt.
+- **What was built:** `MIN_PASSWORD_CHARS = 8` in `src/imsg/search_page/auth.py`, test in `tests/test_search_page_auth.py`.
+
 ## 2026-11-26: decisions are recorded in this file
 
 - **Decided by:** Matthew Greer

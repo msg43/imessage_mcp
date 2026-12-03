@@ -94,6 +94,15 @@ def test_short_passwords_are_refused(tmp_path: Path) -> None:
         set_password(tmp_path / "pw", "short")
 
 
+def test_the_minimum_is_eight_characters(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(auth_module, "SCRYPT_N", 2**14)
+    with pytest.raises(ValueError, match="at least 8"):
+        set_password(tmp_path / "pw", "1234567")
+    set_password(tmp_path / "pw", "12345678")
+    encoded, _ = PasswordFile(tmp_path / "pw").load()
+    assert verify_password("12345678", encoded)
+
+
 def test_sessions_persist_expire_and_end_with_the_password(tmp_path: Path) -> None:
     now = [1000.0]
     store_path = tmp_path / "sessions.json"
