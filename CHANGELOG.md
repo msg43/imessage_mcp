@@ -1,12 +1,13 @@
 # CHANGELOG
 
-## 2026-12-05 — The search page has a tab icon, and its tab titles name the search or conversation
+## 2026-12-05 — The search page has a tab icon, and the search tab's title is the search text
 
 The owner could not pick the search page out of a row of Chrome tabs. Every page now links
 a blue magnifier-over-speech-bubble icon (`static/icon.svg`, `favicon.ico`,
 `apple-touch-icon.png`; `/favicon.ico` is served too, without a session). The search tab
-is titled with the search text and a conversation tab with its name (`tab_title` in
-`html.py`). Takes effect on the mini after a pull and a restart of the page.
+is titled with the search text (`search_tab_title` in `html.py`), which the URL already
+carries. Conversation tabs stay "Conversation": a name there would put contact names in
+browser history, which the opaque thread URL never does. Live after a pull and a restart.
 
 ## 2026-12-03 — The search page password minimum is 8 characters, down from 12
 

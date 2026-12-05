@@ -497,7 +497,9 @@ def test_thread_view_scrolls_both_ways_with_markers(corpus: Corpus, tmp_path: Pa
     assert f'id="m-{deleted.message_key}"' in body and ">Deleted<" in body
     assert "Alice Example, Bob Builder" in body  # participants
     assert body.count('class="msg ') == 40 + 1 + 40
-    assert "<title>Deck project \u00b7 Messages</title>" in body  # the tab names the conversation
+    # The tab does not name the conversation: the URL carries only an opaque key,
+    # so a title is the one thing that would put a contact's name in browser history.
+    assert "<title>Conversation \u00b7 Messages</title>" in body
     older_cursor = re.search(r'data-cursor="([0-9a-f]{64})" data-dir="older"', body)
     newer_cursor = re.search(r'data-cursor="([0-9a-f]{64})" data-dir="newer"', body)
     assert older_cursor and newer_cursor

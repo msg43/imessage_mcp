@@ -1,5 +1,5 @@
-"""Browser tab titles: the search text or the conversation's name comes
-first, so one search-page tab can be told from another."""
+"""Browser tab titles: the search text comes first, so one search tab can
+be told from another."""
 
 from __future__ import annotations
 

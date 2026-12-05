@@ -2198,7 +2198,6 @@ def thread_view(request: Request) -> Response:
             return HTMLResponse(
                 views.error_page(ctx, status=404, message="No such conversation."), status_code=404
             )
-        ctx = dataclasses.replace(ctx, title=views.tab_title(chat.title))
         window = thread_window(
             pg,
             chat,
