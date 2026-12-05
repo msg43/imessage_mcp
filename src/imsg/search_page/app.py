@@ -153,7 +153,16 @@ MAX_FORM_BYTES = 16 * 1024
 THREAD_WINDOW_EACH_SIDE = 40
 THREAD_PAGE_SIZE = 60
 PEOPLE_TTL_SECONDS = 900.0
-STATIC_FILES = {"app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8"}
+STATIC_FILES = {
+    "app.js": "text/javascript; charset=utf-8",
+    "app.css": "text/css; charset=utf-8",
+    "icon.svg": "image/svg+xml",
+    "favicon.ico": "image/x-icon",
+    "apple-touch-icon.png": "image/png",
+}
+"""Everything under `/static/`. The three icons are what the browser tab,
+bookmarks and an iPhone home screen show; `/favicon.ico` serves the same
+file for browsers that ask for it at the root."""
 SEGMENT_KEY_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 RERANK_DOC_CHARS = 2000
 
@@ -828,8 +837,8 @@ def search_view(request: Request) -> Response:
     if session is None:
         return _login_redirect(request)
     deps = _deps(request)
-    ctx = _page_ctx(request, session, title="Search · Messages")
     form = _form_state(request)
+    ctx = _page_ctx(request, session, title=views.search_tab_title(form.query))
     if not form.query.strip() and not form.has_filters:
         return RedirectResponse("/", status_code=303)
     started = time.perf_counter()
@@ -2189,6 +2198,7 @@ def thread_view(request: Request) -> Response:
             return HTMLResponse(
                 views.error_page(ctx, status=404, message="No such conversation."), status_code=404
             )
+        ctx = dataclasses.replace(ctx, title=views.tab_title(chat.title))
         window = thread_window(
             pg,
             chat,
@@ -2450,7 +2460,14 @@ async def logout(request: Request) -> Response:
 
 
 def static_file(request: Request) -> Response:
-    name = str(request.path_params.get("name", ""))
+    return _static_response(str(request.path_params.get("name", "")))
+
+
+def favicon(_request: Request) -> Response:
+    return _static_response("favicon.ico")
+
+
+def _static_response(name: str) -> Response:
     media_type = STATIC_FILES.get(name)
     if media_type is None:
         return PlainTextResponse("not found", status_code=404)
@@ -2512,6 +2529,7 @@ def build_app(deps: AppDeps) -> ASGIApp:
         Route("/login", login_post, methods=["POST"]),
         Route("/logout", logout, methods=["POST"]),
         Route("/static/{name}", static_file, methods=["GET"]),
+        Route("/favicon.ico", favicon, methods=["GET"]),
     ]
     app = Starlette(routes=routes)
     app.state.deps = deps

@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-05 — The search page has a tab icon, and its tab titles name the search or conversation
+
+The owner could not pick the search page out of a row of Chrome tabs. Every page now links
+a blue magnifier-over-speech-bubble icon (`static/icon.svg`, `favicon.ico`,
+`apple-touch-icon.png`; `/favicon.ico` is served too, without a session). The search tab
+is titled with the search text and a conversation tab with its name (`tab_title` in
+`html.py`). Takes effect on the mini after a pull and a restart of the page.
+
 ## 2026-12-03 — The search page password minimum is 8 characters, down from 12
 
 The owner asked for it while resetting a forgotten password. `MIN_PASSWORD_CHARS`

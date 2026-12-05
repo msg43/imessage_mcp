@@ -49,7 +49,7 @@ from imsg.search_page.labels import (
 from imsg.search_page.search import CHANNEL_LABELS, Hit
 from imsg.search_page.threads import AttachmentView, ChatView, MessageView
 
-STATIC_VERSION = "7"
+STATIC_VERSION = "8"
 _URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 
 
@@ -127,6 +127,24 @@ def citation_line(message: MessageView, *, conversation: str, tz: str) -> str:
     return " \u00b7 ".join(parts)
 
 
+TAB_TITLE_CHARS = 60
+
+
+def tab_title(subject: str) -> str:
+    """`subject · Messages`, cut to fit a browser tab, so a tab can be told
+    from the other search-page tabs by what it shows."""
+    subject = " ".join(subject.split())
+    if len(subject) > TAB_TITLE_CHARS:
+        subject = subject[: TAB_TITLE_CHARS - 1].rstrip() + "\u2026"
+    return f"{subject} \u00b7 Messages" if subject else "Messages"
+
+
+def search_tab_title(query: str) -> str:
+    """The search page's title: the search text first, or `Search` when
+    the search is by filters alone."""
+    return tab_title(query) if query.strip() else "Search \u00b7 Messages"
+
+
 def layout(ctx: PageContext, body: str, *, body_class: str = "", topbar: str = "") -> str:
     return (
         "<!doctype html>\n<html lang=\"en\"><head>"
@@ -136,6 +154,10 @@ def layout(ctx: PageContext, body: str, *, body_class: str = "", topbar: str = "
         '<meta name="referrer" content="same-origin">'
         f'<meta name="csrf-token" content="{esc(ctx.csrf_token)}">'
         f"<title>{esc(ctx.title)}</title>"
+        f'<link rel="icon" href="/static/favicon.ico?v={STATIC_VERSION}" sizes="16x16 32x32 48x48">'
+        f'<link rel="icon" href="/static/icon.svg?v={STATIC_VERSION}" type="image/svg+xml">'
+        f'<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={STATIC_VERSION}">'
+        '<meta name="apple-mobile-web-app-title" content="Messages">'
         f'<link rel="stylesheet" href="/static/app.css?v={STATIC_VERSION}">'
         f'<script src="/static/app.js?v={STATIC_VERSION}" defer></script>'
         f'</head><body class="{esc(body_class)}">{topbar}<main id="main">{body}</main></body></html>'

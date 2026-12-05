@@ -404,6 +404,7 @@ def test_search_page_renders_grouped_highlighted_and_escaped(corpus: Corpus, tmp
     client = make_client(corpus, tmp_path)
 
     response = client.get("/search", params={"q": "gazebo"})
+    assert "<title>gazebo \u00b7 Messages</title>" in response.text  # the tab names the search
     assert response.status_code == 200
     body = response.text
     assert "2 hits" in body and "2 conversations" in body
@@ -496,6 +497,7 @@ def test_thread_view_scrolls_both_ways_with_markers(corpus: Corpus, tmp_path: Pa
     assert f'id="m-{deleted.message_key}"' in body and ">Deleted<" in body
     assert "Alice Example, Bob Builder" in body  # participants
     assert body.count('class="msg ') == 40 + 1 + 40
+    assert "<title>Deck project \u00b7 Messages</title>" in body  # the tab names the conversation
     older_cursor = re.search(r'data-cursor="([0-9a-f]{64})" data-dir="older"', body)
     newer_cursor = re.search(r'data-cursor="([0-9a-f]{64})" data-dir="newer"', body)
     assert older_cursor and newer_cursor

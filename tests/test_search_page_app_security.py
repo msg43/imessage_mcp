@@ -244,7 +244,7 @@ def test_security_headers_on_every_response(app_client: TestClient) -> None:
     assert "server" not in {k.lower() for k in app_client.get("/login").headers}
 
 
-def test_static_files_are_only_the_two_assets(app_client: TestClient) -> None:
+def test_static_files_are_only_the_listed_assets(app_client: TestClient) -> None:
     assert app_client.get("/static/app.js").status_code == 200
     assert app_client.get("/static/..%2Fapp.py").status_code == 404
     assert app_client.get("/static/app.py").status_code == 404
@@ -308,3 +308,28 @@ def test_every_new_api_needs_the_csrf_header_and_the_same_site(app_client: TestC
         path, json={}, headers={"X-CSRF-Token": token, "Sec-Fetch-Site": "cross-site"}
     )
     assert cross.status_code == 403
+
+
+def test_tab_icons_are_served_without_a_session(app_client: TestClient) -> None:
+    """The browser fetches the tab icon for the sign-in page too, so the
+    icons need no session; `/favicon.ico` is the same file as the static one."""
+    expected = {
+        "/static/icon.svg": "image/svg+xml",
+        "/static/favicon.ico": "image/x-icon",
+        "/static/apple-touch-icon.png": "image/png",
+        "/favicon.ico": "image/x-icon",
+    }
+    for path, media_type in expected.items():
+        response = app_client.get(path, follow_redirects=False)
+        assert response.status_code == 200, path
+        assert response.headers["content-type"].startswith(media_type), path
+        assert response.headers["x-content-type-options"] == "nosniff", path
+    assert app_client.get("/favicon.ico").content == app_client.get("/static/favicon.ico").content
+    assert app_client.get("/static/icon.svg").text.lstrip().startswith("<svg")
+    assert app_client.get("/static/apple-touch-icon.png").content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_every_page_links_the_tab_icons(app_client: TestClient) -> None:
+    html = app_client.get("/login").text
+    for href in ("/static/favicon.ico", "/static/icon.svg", "/static/apple-touch-icon.png"):
+        assert f'href="{href}?v=' in html, href
