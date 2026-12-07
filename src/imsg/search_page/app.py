@@ -10,8 +10,8 @@ Request path, outermost first:
    `nosniff`, a `same-origin` referrer policy, framing denied, `no-store`
    caching. (`no-referrer` would make browsers send `Origin: null` on the
    page's own form posts, which the same-site check must refuse.)
-2. Per route: every route except `/login` and `/static/*` needs a valid
-   session (`Session` via `_session`); HTML routes redirect to the login
+2. Per route: every route except `/login`, `/static/*` and `/favicon.ico`
+   needs a valid session (`Session` via `_session`); HTML routes redirect to the login
    page, everything else answers 401.
 3. Every `POST` (login, logout, labels) checks the request is same-site
    and carries the right CSRF token.

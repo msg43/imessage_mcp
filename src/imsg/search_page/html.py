@@ -14,6 +14,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -130,12 +131,44 @@ def citation_line(message: MessageView, *, conversation: str, tz: str) -> str:
 TAB_TITLE_CHARS = 60
 
 
+def _continues_previous(ch: str) -> bool:
+    """True for a character that belongs to the one before it: a joiner,
+    a combining mark or variation selector, a skin-tone modifier, a tag."""
+    cp = ord(ch)
+    return (
+        ch == "\u200d"
+        or unicodedata.category(ch).startswith("M")
+        or 0x1F3FB <= cp <= 0x1F3FF
+        or 0xE0020 <= cp <= 0xE007F
+    )
+
+
+def _is_regional_indicator(ch: str) -> bool:
+    return 0x1F1E6 <= ord(ch) <= 0x1F1FF
+
+
+def _cut_at_cluster(text: str, limit: int) -> str:
+    """The first `limit` characters of `text`, backed off so the cut never
+    falls inside an emoji sequence, a flag or an accented letter."""
+    end = limit
+    while end > 0 and end < len(text):
+        inside_sequence = _continues_previous(text[end]) or text[end - 1] == "\u200d"
+        run = 0
+        while end - run > 0 and _is_regional_indicator(text[end - run - 1]):
+            run += 1
+        inside_flag = _is_regional_indicator(text[end]) and run % 2 == 1
+        if not (inside_sequence or inside_flag):
+            break
+        end -= 1
+    return text[:end]
+
+
 def tab_title(subject: str) -> str:
     """`subject · Messages`, cut to fit a browser tab, so a tab can be told
     from the other search-page tabs by what it shows."""
     subject = " ".join(subject.split())
     if len(subject) > TAB_TITLE_CHARS:
-        subject = subject[: TAB_TITLE_CHARS - 1].rstrip() + "\u2026"
+        subject = _cut_at_cluster(subject, TAB_TITLE_CHARS - 1).rstrip() + "\u2026"
     return f"{subject} \u00b7 Messages" if subject else "Messages"
 
 

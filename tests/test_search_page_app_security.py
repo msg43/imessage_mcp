@@ -103,7 +103,7 @@ def _login(client: TestClient, password: str = PASSWORD, **extra: Any) -> Any:
 
 @pytest.mark.parametrize("host", ["evil.example", "127.0.0.1:8700", "192.168.1.20:8710", ""])
 def test_unknown_host_is_refused_before_anything_else(app_client: TestClient, host: str) -> None:
-    for path in ("/", "/login", "/static/app.js", "/att/" + "a" * 64):
+    for path in ("/", "/login", "/static/app.js", "/favicon.ico", "/att/" + "a" * 64):
         response = app_client.get(path, headers={"Host": host})
         assert response.status_code == 403, (path, host)
 
@@ -333,3 +333,14 @@ def test_every_page_links_the_tab_icons(app_client: TestClient) -> None:
     html = app_client.get("/login").text
     for href in ("/static/favicon.ico", "/static/icon.svg", "/static/apple-touch-icon.png"):
         assert f'href="{href}?v=' in html, href
+
+
+def test_search_tab_is_titled_with_the_search_text_without_a_database(app_client: TestClient) -> None:
+    """A bad date makes the search page answer 400 before it touches the
+    database, so this reaches the title in a run with no Postgres."""
+    _signed_in(app_client)
+    response = app_client.get("/search", params={"q": "<b>gazebo</b>", "from": "not-a-date"})
+    assert response.status_code == 400
+    assert "<title>&lt;b&gt;gazebo&lt;/b&gt; \u00b7 Messages</title>" in response.text
+    filters_only = app_client.get("/search", params={"from": "not-a-date"})
+    assert "<title>Search \u00b7 Messages</title>" in filters_only.text

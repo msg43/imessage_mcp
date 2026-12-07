@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-07 — Tab-icon follow-ups from QA
+
+A long search title is cut at an emoji, flag or accent boundary, so it no longer ends in half
+an emoji (`_cut_at_cluster` in `html.py`). The `app.py` docstring names `/favicon.ico` as a
+public route, and the unknown-host test covers it. A test reaches the search tab's title
+through a 400 (bad date) page, so a run without Postgres checks it too.
+
 ## 2026-12-05 — The search page has a tab icon, and the search tab's title is the search text
 
 The owner could not pick the search page out of a row of Chrome tabs. Every page now links
