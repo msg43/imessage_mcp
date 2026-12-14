@@ -17,6 +17,7 @@ import re
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -116,14 +117,14 @@ def test_day_counts_people_sender_and_highlights(corpus: Corpus) -> None:
     assert alice.short_name  # fixture sanity
 
 
-def test_the_timeline_defaults_to_the_latest_day_and_pages_by_cursor(corpus: Corpus) -> None:
+def test_the_timeline_pages_by_cursor(corpus: Corpus) -> None:
     owner = corpus.person("Owner", owner=True)
     alice = corpus.person("Alice Example")
     chat = corpus.chat([owner, alice])
     for i in range(250):
         corpus.message(chat, DAY + timedelta(minutes=i), alice, f"entry {i:03d}")
     client = _client(corpus)
-    first = client.get("/timeline").text  # type: ignore[attr-defined]
+    first = client.get("/timeline", params={"from": "2023-04-07", "to": "2023-04-07"}).text  # type: ignore[attr-defined]
     assert "Fri 07 Apr 2023" in first and "entry 000" in first and "entry 199" in first
     assert "entry 200" not in first
     next_url = re.search(r'data-next="([^"]+)"', first)
@@ -136,6 +137,30 @@ def test_the_timeline_defaults_to_the_latest_day_and_pages_by_cursor(corpus: Cor
     assert "entry 000" in only_to and "Fri 07 Apr 2023" in only_to
     backwards = client.get("/timeline", params={"from": "2023-04-08", "to": "2023-04-07"})  # type: ignore[attr-defined]
     assert backwards.status_code == 400
+
+
+def test_the_timeline_opens_on_the_last_year_not_one_day(corpus: Corpus) -> None:
+    """With no dates typed the From and To boxes hold a year ago and today, so
+    a search word finds messages across the year (it used to hold the latest
+    day for both, and a word typed there came back empty)."""
+    owner = corpus.person("Owner", owner=True)
+    alice = corpus.person("Alice Example")
+    chat = corpus.chat([owner, alice])
+    now = datetime.now(UTC)
+    corpus.message(chat, now - timedelta(days=2), alice, "lumber arrives soon")
+    corpus.message(chat, now - timedelta(days=200), alice, "lumber quote attached")
+    corpus.message(chat, now - timedelta(days=500), alice, "lumber order from long ago")
+    client = _client(corpus)
+    today = now.astimezone(ZoneInfo("America/New_York")).date()
+    page = client.get("/timeline").text  # type: ignore[attr-defined]
+    assert f'name="from" value="{today.replace(year=today.year - 1).isoformat()}"' in page
+    assert f'name="to" value="{today.isoformat()}"' in page
+    assert "lumber arrives soon" in page and "lumber quote attached" in page
+    assert "from long ago" not in page
+    searched = client.get("/timeline", params={"q": "lumber"}).text  # type: ignore[attr-defined]
+    assert searched.count("<mark>lumber</mark>") == 2
+    one_day = client.get("/timeline", params={"from": today.isoformat(), "to": today.isoformat()}).text  # type: ignore[attr-defined]
+    assert "lumber arrives soon" not in one_day  # typed dates still win over the default
 
 
 def test_a_search_without_words_lists_the_messages_and_links_the_timeline(corpus: Corpus) -> None:

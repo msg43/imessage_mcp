@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-14 — The Timeline opens on the last year, not one day
+
+With no dates typed, the Timeline filled From and To with the latest day that had messages, so a
+search word typed there looked in one day and came back empty. It now fills From with one year
+before today and To with today (the owner's local calendar, `_default_browse_range` in
+`app.py`). Dates typed or linked still win; one date alone is still that one day. The
+`browse.latest_day` helper had no other caller and is removed.
+
 ## 2026-12-07 — Tab-icon follow-ups from QA
 
 A long search title is cut at an emoji, flag or accent boundary, so it no longer ends in half

@@ -1329,6 +1329,17 @@ def _resolve_browse_filters(
     )
 
 
+def _default_browse_range(timezone: str) -> tuple[date, date]:
+    """The Timeline's dates when none are typed: one year back through
+    today, by the owner's local calendar. One day (the latest) made a typed
+    search word look in a single day and come back empty."""
+    today = datetime.now(ZoneInfo(timezone)).date()
+    try:
+        return today.replace(year=today.year - 1), today
+    except ValueError:  # today is 29 Feb and last year had no 29 Feb
+        return today.replace(year=today.year - 1, day=28), today
+
+
 def _range_heading(first: date, last: date, total: int, conversations: int) -> str:
     def label(d: date) -> str:
         return d.strftime("%a %d %b %Y")
@@ -1352,18 +1363,10 @@ def timeline_view(request: Request) -> Response:
         with deps.pool.connection() as pg:
             filters, first, last = _resolve_browse_filters(pg, form, tz)
             if first is None and last is None:
-                latest = browse.latest_day(pg, filters, index_unsent=deps.settings.index_unsent, timezone=tz)
-                if latest is None:
-                    return HTMLResponse(
-                        views.timeline_page(
-                            ctx, form=form, heading="No messages match.", day_counts=[],
-                            rows_html="", next_url=None, error=None,
-                        )
-                    )
-                first = last = latest
-                start, end = browse.day_bounds(latest, latest, tz)
+                first, last = _default_browse_range(tz)
+                start, end = browse.day_bounds(first, last, tz)
                 filters = dataclasses.replace(filters, start=start, end=end)
-                form = dataclasses.replace(form, date_from=latest.isoformat(), date_to=latest.isoformat())
+                form = dataclasses.replace(form, date_from=first.isoformat(), date_to=last.isoformat())
             assert first is not None and last is not None
             counts = browse.day_counts(pg, filters, index_unsent=deps.settings.index_unsent, timezone=tz)
             page = browse.timeline_page(pg, filters, index_unsent=deps.settings.index_unsent, cursor=None)

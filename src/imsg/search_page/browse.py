@@ -105,24 +105,6 @@ def _where(filters: BrowseFilters, *, index_unsent: bool) -> tuple[list[str], di
     return clauses, params
 
 
-def latest_day(
-    pg: psycopg.Connection, filters: BrowseFilters, *, index_unsent: bool, timezone: str
-) -> date | None:
-    """The local day of the latest message under `filters` (dates
-    ignored): the timeline's default day."""
-    clauses, params = _where(
-        BrowseFilters(people=filters.people, sender=filters.sender, sender_is_owner=filters.sender_is_owner),
-        index_unsent=index_unsent,
-    )
-    with pg.cursor() as cur:
-        cur.execute(f"SELECT max(m.sent_at) FROM message m WHERE {' AND '.join(clauses)}", params)
-        row = cur.fetchone()
-    if row is None or row[0] is None:
-        return None
-    latest: datetime = row[0]
-    return latest.astimezone(ZoneInfo(timezone)).date()
-
-
 @dataclass(frozen=True, slots=True)
 class TimelinePage:
     messages: list[MessageView]
@@ -331,7 +313,6 @@ __all__ = [
     "day_counts",
     "decode_cursor",
     "encode_cursor",
-    "latest_day",
     "media_counts",
     "media_page",
     "timeline_page",
