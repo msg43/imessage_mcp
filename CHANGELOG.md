@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-26 — Shorter CLAUDE.md
+
+GAMEPLAN upkeep text in `CLAUDE.md` replaced by a short stub and the global `gameplan-upkeep` skill. Why: these rules load into every session.
+
 ## 2026-12-14 — The Timeline opens on the last year, not one day
 
 With no dates typed, the Timeline filled From and To with the latest day that had messages, so a
