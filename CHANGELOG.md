@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-26 — Dependency security updates
+
+`uv.lock` moves the packages GitHub flagged to patched releases. `transformers` stays on 5.24.1: the 5.25 fix needs `huggingface-hub` 2.x, and the flaw is in `transformers serve`, which this repo does not run.
+
 ## 2026-12-26 — Shorter CLAUDE.md
 
 GAMEPLAN upkeep text in `CLAUDE.md` replaced by a short stub and the global `gameplan-upkeep` skill. Why: these rules load into every session.
