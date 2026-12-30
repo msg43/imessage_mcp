@@ -135,10 +135,11 @@ Also standing:
    private design-record repo); Phase 6 acceptance (a pilot with one outside user, tracked
    in the private design-record repo); Phase 7 needs a cloud destination the owner chooses.
 
-**Open: embedding still does not always fit in memory (2026-12-30).** With the corrected
-memory check (`2addb17`), segmenting fits on the production host
-and embedding was 1.7 GiB short, so semantic search of new messages can still lag. `memory.footprints.embed_bytes`
-(24.9 GiB) comes from a crash report, not a measured run; measure it before changing it.
+**Open: the memory check (`2addb17`) is on main but must not be deployed yet (2026-12-30).** Its first production
+sync indexed everything, then reached warn memory pressure because the image tower loads while the text embedder
+is still resident. The host was put back on `22d576f` (detached; `git checkout main` returns it), so most syncs
+there skip indexing again. Needed first: unload the text embedder before the image tower loads. Images that can
+never be read stay pending, so the tower loads on every sync that gets that far.
 
 **Deferred from the Fable review of the memory check (`2addb17`, 2026-12-30), not fixed.** The reviewer advises
 fixing the first two before relying on the word-index step.

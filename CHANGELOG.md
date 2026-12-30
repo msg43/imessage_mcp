@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-30 — First sync on the new memory check indexed everything, then ran the host short; put back
+
+The production host ran `09cc491` from 14:50 to 14:55 EST. Its one sync segmented and embedded every waiting
+message (0 left afterwards) and stopped itself at 14:54 (exit 75) when the kernel reported warn pressure twice:
+the image tower had loaded while the text embedder was still resident. The process reached 25 GiB, available
+memory fell to 10.5 GiB and swap grew from 3.1 to 6.1 GB. The host is back on `22d576f`, checked out detached.
+
 ## 2026-12-30 — Memory check counts cached files; a memory-skipped sync still updates the word index
 
 On the production host most syncs from 22 to 30 Dec exited 75 without indexing. `imsg.host_memory` added up free,
