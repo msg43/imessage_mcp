@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-30 — The embedding step reserves 17 GiB by default, not 24.9
+
+`memory.footprints.embed_bytes` dated from when the text embedder and the image tower were resident together. With
+`run_embed` over 326 indexed texts (one at the 8,192-token maximum) and 60 images on the production host, writes
+refused by the session, the process peaked at 14.7 GiB: the text pass, held there by the 14 GiB MLX limit. Loading
+the image tower peaked at 12.8 GiB and a batch of 16 images at 12.2. A sync now needs 29.0 GiB instead of 32.9. The
+production host has run on 17 GiB, set in its own config, since 18:02 EST; its 18:13 sync finished with no warning.
+
 ## 2026-12-30 — Memory check and text embedder unload live on the production host
 
 `ede2b3f` since 16:08 EST. The syncs at 16:22 and 16:38 both loaded the image tower and finished (exit 0): process

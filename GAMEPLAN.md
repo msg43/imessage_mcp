@@ -137,9 +137,9 @@ Also standing:
 
 **Open: the memory check has not been seen on a tight day (2026-12-30).** Live since 16:08 EST with the text
 embedder unloaded before the image tower. Two syncs peaked at 13 GB, but with 35 to 37 GiB available and without the
-boundary model; at 32 GiB, as earlier that day, embedding is still refused and only the word index updates.
-`memory.footprints.embed_bytes` (24.9 GiB) dates from when both models were resident; measure a large batch, then
-lower it. Images that can never be read stay pending, so the image tower loads on every full sync.
+boundary model. `memory.footprints.embed_bytes` is 17 GiB (was 24.9; measured peak 14.7), so a sync needs 29.0 GiB
+available, not 32.9: the segmenting step sets that floor, and below it only the word index updates. What the boundary
+model leaves behind in the same process is not measured. Images that can never be read stay pending, so the image tower loads on every full sync.
 
 **Deferred from the Fable review of the memory check (`2addb17`, 2026-12-30), not fixed.** The reviewer advises
 fixing the first two before relying on the word-index step.
@@ -154,8 +154,7 @@ fixing the first two before relying on the word-index step.
 
 **Deferred from the Fable review of the unload (`578e1e0`, 2026-12-30), not fixed.**
 
-- `pe_core_multimodal.py` `_bring_up`: loading the image tower may briefly take about 18 GiB (a CPU copy, then the
-  device copy), estimated from a 1 GiB test; not measured at full size.
+- Settled: loading the image tower peaked at 12.8 GiB on the production host, not the 18 the review estimated.
 - `pipeline.py` `_drop_text_model` logs nothing, so a log cannot show how much it freed.
 - `test_embed_multimodal_failures.py`: the test would miss a drop that came before the chunk pass.
 - 25 GiB in the comment and CHANGELOG was read off `footprint`, which prints "GB"; the unit is unchecked.

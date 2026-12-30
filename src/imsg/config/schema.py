@@ -649,10 +649,15 @@ class ModelFootprints(StrictModel):
     local_server_bytes: int = Field(default=_gib(17.2), gt=0)
     """17.2 GiB: the same model set as the public server (same source)."""
 
-    embed_bytes: int = Field(default=_gib(24.9), gt=0)
-    """24.9 GiB: `imsg embed` (text embedder plus the PE-Core image tower)
-    in the 2026-09-24 kernel panic report from the production host
-    (CHANGELOG 2026-09-24, "Model-heavy commands run one at a time")."""
+    embed_bytes: int = Field(default=_gib(17.0), gt=0)
+    """17.0 GiB: `run_embed` peaked at 14.7 GiB on the production host
+    (2026-12-30: 326 indexed texts, a row at the 8,192-token maximum, 60
+    images), and 2.3 GiB covers what a sync's boundary model may leave
+    behind, which was not measured. The text pass holds the peak, at the
+    14 GiB MLX limit (`mlx_memory_limits.embed_bytes`) plus the process:
+    raise both together. The image tower peaked at 12.8 GiB while loading.
+    It was 24.9 GiB while the two models were resident together, before
+    `imsg.embed.pipeline._drop_text_model`."""
 
     enrich_bytes: int = Field(default=_gib(24.8), gt=0)
     """24.8 GiB: built from measured parts. The enrichment process

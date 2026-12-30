@@ -236,7 +236,7 @@ memory:
   # footprints:                     # expected size of each role's model set (admission)
   #   public_server_bytes: 18468359372   # 17.2 GiB
   #   local_server_bytes: 18468359372    # 17.2 GiB
-  #   embed_bytes: 26736171417           # 24.9 GiB
+  #   embed_bytes: 18253611008           # 17.0 GiB
   #   enrich_bytes: 26628797235          # 24.8 GiB
   #   enrich_without_captions_bytes: 6442450944  # 6.0 GiB: an enrich run whose --kinds leave out caption
   #   segment_bytes: 22548578304         # 21.0 GiB

@@ -105,7 +105,7 @@ def test_a_pause_is_the_first_answer(cfg: Config) -> None:
 
 def test_admission_waits_logging_each_refusal_then_defers_for_memory(cfg: Config) -> None:
     time, log = FakeTime(), []
-    probe = ScriptedProbe(available_gib=[10.0])  # never enough for 24.9 + 8
+    probe = ScriptedProbe(available_gib=[10.0])  # never enough for 17 + 8
     gate = make_gate(cfg, probe, time, log, admission_wait_seconds=90.0, admission_poll_seconds=30.0)
 
     reason = gate.admit(embed_admission(cfg, probe))

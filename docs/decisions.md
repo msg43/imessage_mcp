@@ -20,6 +20,12 @@ Entry format:
 - **What was built:** <commit, file or "not built yet">
 ```
 
+## 2026-12-30: the embedding step reserves 17 GiB
+
+- **Decided by:** the owner, after a measurement on the production host.
+- **Why:** 24.9 GiB counted two models that are no longer resident together; the measured peak is 14.7 GiB. The 2.3 GiB on top covers what a sync's boundary model may leave behind, which was not measured.
+- **What was built:** the default of `memory.footprints.embed_bytes`. A checkout older than `578e1e0` still needs 24.9.
+
 ## 2026-12-30: the memory check counts free plus cached files
 
 - **Decided by:** the owner ("Build the fix"), over moving indexing to another machine or a hosted service.

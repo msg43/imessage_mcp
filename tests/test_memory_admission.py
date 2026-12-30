@@ -293,7 +293,7 @@ def test_every_role_has_a_footprint_and_an_mlx_limit(config_dict_factory: Config
     assert footprints == {
         ModelRole.PUBLIC_SERVER: int(17.2 * GIB),
         ModelRole.LOCAL_SERVER: int(17.2 * GIB),
-        ModelRole.EMBED: int(24.9 * GIB),
+        ModelRole.EMBED: int(17.0 * GIB),
         ModelRole.ENRICH: int(24.8 * GIB),
         ModelRole.SEGMENT: int(21.0 * GIB),
     }

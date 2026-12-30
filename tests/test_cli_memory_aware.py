@@ -346,13 +346,19 @@ def test_a_sync_with_room_to_segment_but_not_to_embed_updates_the_word_index(
         ),
     )
     done: list[str] = []
-    monkeypatch.setattr(cli_module, "run_segment", lambda *a, **kw: done.append("segment"))
+    probe = ShortProbe(31.0)
+
+    def segment(*a: Any, **kw: Any) -> None:
+        done.append("segment")
+        probe.available_gib = 24.0  # another process took memory meanwhile
+
+    monkeypatch.setattr(cli_module, "run_segment", segment)
     monkeypatch.setattr(cli_module, "run_embed", must_not_run("run_embed"))
     monkeypatch.setattr(
         cli_module, "sync_fts", lambda conn, fts: done.append("word index") or _FtsReport()
     )
-    # 21.0 + 8.0 GiB fits; 24.9 + 8.0 does not.
-    monkeypatch.setattr(host_memory(), "default_probe", lambda: ShortProbe(31.0))
+    # 21.0 + 8.0 GiB fits in 31; 17.0 + 8.0 does not fit in 24.
+    monkeypatch.setattr(host_memory(), "default_probe", lambda: probe)
     limit_memory_waits(env)
 
     result = runner.invoke(app, ["sync", "--config", str(env["config"])])
