@@ -2312,7 +2312,7 @@ class _SyncHeavySteps:
         tally = self.segment_yields if step is YieldStep.SEGMENT else self.embed_yields
         return _search_yield(self._cfg, conn, self._gate, step, tally=tally)
 
-    def begin(self, role: ModelRole) -> None:
+    def begin(self, role: ModelRole, conn: psycopg.Connection, *, dry_run: bool = False) -> None:
         if self.deferred is not None:
             raise BackgroundWorkDeferred(self.deferred)
         paused = self._gate.paused()
@@ -2325,11 +2325,25 @@ class _SyncHeavySteps:
         self._admission = admission
         refused = self._gate.admit(admission)
         if refused is not None:
+            if not dry_run:
+                self.update_word_index(conn)
             self.defer(refused)
         configure_mlx_memory_limit(self._cfg, role)
 
     def stop_check(self) -> StopReason | None:
         return self._gate.between_units()
+
+    def update_word_index(self, conn: psycopg.Connection) -> None:
+        """Bring the FTS sidecar up to date while the heavy lock is held.
+        It needs no model, so a sync stopped for memory still makes what is
+        already segmented findable by its words; only semantic search
+        waits for the embeddings."""
+        fts_conn = _open_fts_conn(self._cfg)
+        try:
+            report = sync_fts(conn, fts_conn)
+        finally:
+            fts_conn.close()
+        typer.echo(f"sync: word index updated without the models: events_applied={report.events_applied}")
 
     def defer(self, reason: StopReason) -> NoReturn:
         self.note_stopped(reason)
@@ -2353,13 +2367,15 @@ def _make_segment_fn(cfg: Config, steps: _SyncHeavySteps) -> SegmentFn:
     def _segment_fn(conn: psycopg.Connection, config: Config, *, dry_run: bool = False) -> object:
         # A dry run asks the boundary model too, so it takes the lock and
         # passes the gate too, and waits for searches too.
-        steps.begin(ModelRole.SEGMENT)
+        steps.begin(ModelRole.SEGMENT, conn, dry_run=dry_run)
         yielding = YieldingBoundaryProvider(provider, steps.search_yield(conn, YieldStep.SEGMENT))
         try:
             return run_segment(
                 conn, config, yielding, prompt_bytes, dry_run=dry_run, stop_check=steps.stop_check
             )
         except BackgroundWorkDeferred as exc:
+            if not dry_run:
+                steps.update_word_index(conn)
             steps.note_stopped(exc.reason)
             raise
         finally:
@@ -2391,7 +2407,7 @@ def _make_embed_fn(cfg: Config, steps: _SyncHeavySteps) -> EmbedFn:
                 max_batch_tokens=config.embedding.max_batch_tokens,
                 dry_run=True,
             )
-        steps.begin(ModelRole.EMBED)
+        steps.begin(ModelRole.EMBED, conn)
         search_yield = steps.search_yield(conn, YieldStep.EMBED)
         stopped: BackgroundWorkDeferred | None = None
         try:
@@ -2456,7 +2472,8 @@ def sync(
     background work is paused, or when the host has no memory for their
     models, sync does its light work only — snapshot, extract, identity,
     so no message is lost — skips segmentation and embedding, says so,
-    and exits 76 (paused) or 75 (memory). Between S4 and S6 the boundary
+    and exits 76 (paused) or 75 (memory). A sync short of memory still
+    updates the word index, which needs no model. Between S4 and S6 the boundary
     model is dropped, so the two model sets are never resident together.
 
     Within S4 and S6, each boundary-model call and each embedding batch

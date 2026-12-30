@@ -20,8 +20,7 @@ class AmpleMemoryProbe:
         return HostMemory(
             total_bytes=1024 * GIB,
             free_bytes=512 * GIB,
-            inactive_bytes=0,
-            speculative_bytes=0,
+            file_backed_bytes=0,
             pressure=PressureLevel.NORMAL,
             kernel_free_percent=50,
             swap_used_bytes=0,

@@ -61,7 +61,7 @@ class ShortProbe:
 
     def read(self) -> Any:
         hm = host_memory()
-        return hm.HostMemory(64 * GIB, int(self.available_gib * GIB), 0, 0, hm.PressureLevel.NORMAL)
+        return hm.HostMemory(64 * GIB, int(self.available_gib * GIB), 0, hm.PressureLevel.NORMAL)
 
     def pressure(self) -> Any:
         return host_memory().PressureLevel.NORMAL
@@ -299,17 +299,88 @@ def test_sync_with_no_memory_for_its_models_does_its_light_work_and_exits_75(
     )
     monkeypatch.setattr(cli_module, "run_segment", must_not_run("run_segment"))
     monkeypatch.setattr(cli_module, "run_embed", must_not_run("run_embed"))
+    lock_during_word_index: list[bool] = []
+    monkeypatch.setattr(
+        cli_module,
+        "sync_fts",
+        lambda conn, fts: (
+            lock_during_word_index.append(inspect_heavy_lock(env["data_root"]).held) or _FtsReport()
+        ),
+    )
     monkeypatch.setattr(host_memory(), "default_probe", ShortProbe)
     limit_memory_waits(env)
 
     result = runner.invoke(app, ["sync", "--config", str(env["config"])])
 
     assert result.exit_code == 75, result.output
+    # What earlier runs segmented becomes findable by its words, once, and
+    # never beside another heavy command writing the same sidecar.
+    assert lock_during_word_index == [True]
     assert "segmentation and embedding skipped — deferred: memory — host memory busy" in (
         result.output
     )
     assert lock_takes == ["imsg sync"]
     assert inspect_heavy_lock(env["data_root"]).held is False  # given back at once
+
+
+def test_a_sync_with_room_to_segment_but_not_to_embed_updates_the_word_index(
+    env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_sync import (
+        _fake_extract_result,
+        _fake_identity_result,
+        _fake_snapshot_result,
+        _ok_invariant,
+    )
+
+    monkeypatch.setattr(sync_module, "guard_mount", lambda data_root: None)
+    real_all_sources = sync_module.run_sync_all_sources
+    monkeypatch.setattr(
+        cli_module,
+        "run_sync_all_sources",
+        lambda **kw: real_all_sources(
+            **kw,
+            run_snapshot_fn=lambda **k: _fake_snapshot_result(env["data_root"] / "snapshot.db"),
+            run_extract_fn=lambda **k: _fake_extract_result(),
+            run_identity_fn=lambda **k: _fake_identity_result(_ok_invariant()),
+        ),
+    )
+    done: list[str] = []
+    monkeypatch.setattr(cli_module, "run_segment", lambda *a, **kw: done.append("segment"))
+    monkeypatch.setattr(cli_module, "run_embed", must_not_run("run_embed"))
+    monkeypatch.setattr(
+        cli_module, "sync_fts", lambda conn, fts: done.append("word index") or _FtsReport()
+    )
+    # 21.0 + 8.0 GiB fits; 24.9 + 8.0 does not.
+    monkeypatch.setattr(host_memory(), "default_probe", lambda: ShortProbe(31.0))
+    limit_memory_waits(env)
+
+    result = runner.invoke(app, ["sync", "--config", str(env["config"])])
+
+    assert result.exit_code == 75, result.output
+    assert done == ["segment", "word index"]
+    assert "embedding skipped — deferred: memory" in result.output
+    assert "word index updated without the models" in result.output
+    assert inspect_heavy_lock(env["data_root"]).held is False
+
+
+def test_a_dry_run_refused_memory_does_not_write_the_word_index(
+    env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from imsg.background_gate import BackgroundWorkDeferred
+    from imsg.memory_admission import ModelRole
+
+    monkeypatch.setattr(host_memory(), "default_probe", ShortProbe)
+    limit_memory_waits(env)
+    monkeypatch.setattr(cli_module, "sync_fts", must_not_run("sync_fts"))
+    cfg = cli_module._load_config_or_die(env["config"])
+    lock = HeavyModelLock(cfg.paths.data_root, command="imsg sync")
+    steps = cli_module._SyncHeavySteps(cfg, lock, cli_module._background_gate(cfg, "sync"))
+    conn: Any = _FakePgConn()
+
+    with pytest.raises(BackgroundWorkDeferred):
+        steps.begin(ModelRole.SEGMENT, conn, dry_run=True)
+    assert inspect_heavy_lock(env["data_root"]).held is False
 
 
 # --------------------------------------------------------------------------
@@ -651,7 +722,7 @@ def test_status_reports_host_memory_the_pause_and_model_processes(
     assert "heavy_models_lock_held" in report
 
     text = runner.invoke(app, ["status", "--config", str(env["config"])]).output
-    assert "host_memory_summary: 36.5 GiB available (free + inactive + speculative)" in text
+    assert "host_memory_summary: 36.5 GiB available (free + cached files)" in text
     assert "  pid 4242 imsg mcp public: 16.1 GiB" in text
 
 

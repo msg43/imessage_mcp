@@ -39,7 +39,7 @@ class ScriptedProbe:
     def read(self) -> HostMemory:
         self.reads += 1
         gib = self.available[min(self.reads, len(self.available)) - 1]
-        return HostMemory(64 * GIB, int(gib * GIB), 0, 0, PressureLevel.NORMAL)
+        return HostMemory(64 * GIB, int(gib * GIB), 0, PressureLevel.NORMAL)
 
     def pressure(self) -> PressureLevel:
         self.pressure_reads += 1

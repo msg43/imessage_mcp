@@ -84,7 +84,7 @@ class FixedProbe:
 
     def read(self) -> HostMemory:
         self.reads.append(time.monotonic())
-        return HostMemory(64 * GIB, int(self.available_gib * GIB), 0, 0, self.level)
+        return HostMemory(64 * GIB, int(self.available_gib * GIB), 0, self.level)
 
     def pressure(self) -> PressureLevel:
         return self.level
@@ -105,7 +105,7 @@ _BACKGROUND_JOB = textwrap.dedent(
 
     class Ample:
         def read(self):
-            return HostMemory(64 * GIB, 60 * GIB, 0, 0, PressureLevel.NORMAL)
+            return HostMemory(64 * GIB, 60 * GIB, 0, PressureLevel.NORMAL)
         def pressure(self):
             return PressureLevel.NORMAL
 
@@ -419,7 +419,7 @@ _CHILD_POSTS_AND_PUBLISHES = textwrap.dedent(
         int(11.1 * GIB),
     )
     decision = decide(
-        HostMemory(64 * GIB, int(29.4 * GIB), 0, 0, PressureLevel.NORMAL),
+        HostMemory(64 * GIB, int(29.4 * GIB), 0, PressureLevel.NORMAL),
         what="the public MCP server's models",
         required_bytes=int(17.2 * GIB),
         reserve_bytes=8 * GIB,

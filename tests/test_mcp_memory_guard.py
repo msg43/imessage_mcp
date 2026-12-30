@@ -70,7 +70,7 @@ class FakeClock:
 
 
 def host(available_gib: float, pressure: PressureLevel = PressureLevel.NORMAL) -> HostMemory:
-    return HostMemory(64 * GIB, int(available_gib * GIB), 0, 0, pressure)
+    return HostMemory(64 * GIB, int(available_gib * GIB), 0, pressure)
 
 
 class FakeAdmission:

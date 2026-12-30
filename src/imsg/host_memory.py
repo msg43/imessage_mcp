@@ -10,12 +10,19 @@ nothing.
 
 **What is read, and why these.**
 
-- **Available memory**: `vm_stat`'s free + inactive + speculative pages,
-  times its page size. Free pages cost nothing to use; inactive and
-  speculative pages are the ones the kernel reclaims first. Inactive
-  also holds anonymous pages that must be compressed or swapped to
-  reclaim, so under pressure this figure errs high. The pressure level
-  is the second signal for exactly that case.
+- **Available memory**: `vm_stat`'s free + file-backed pages, times its
+  page size: what can be handed out without compressing or swapping any
+  process's memory. File-backed pages are cached files (speculative
+  read-ahead included), which the kernel drops, or writes back and drops.
+  Until 2026-12-30 this was free + inactive + speculative, which was
+  wrong both ways. It left out cached files on the active list: the
+  production host had 32.5 GiB by this measure and 26.5 by that one, and
+  its syncs skipped indexing for most of nine days. And it counted
+  inactive anonymous pages, which must be compressed or swapped first, so
+  it could also admit a load the host had no room for. Mapped files in
+  use (program code, a memory-mapped checkpoint) are counted too, so the
+  figure can still err high by those; `memory.reserve_bytes` and the
+  pressure level cover that.
 - **The kernel's pressure level**: `sysctl kern.memorystatus_vm_pressure_level`.
   The value is libdispatch's encoding: 1 normal, 2 warn, 4 critical
   (`DISPATCH_MEMORYPRESSURE_*` in `<dispatch/source.h>`; XNU's handler
@@ -106,20 +113,19 @@ KERNEL_PRESSURE_LEVELS: Mapping[int, PressureLevel] = {
 class HostMemory:
     total_bytes: int
     free_bytes: int
-    inactive_bytes: int
-    speculative_bytes: int
+    file_backed_bytes: int
     pressure: PressureLevel
     kernel_free_percent: int | None = None
     swap_used_bytes: int | None = None
 
     @property
     def available_bytes(self) -> int:
-        """Free + inactive + speculative (module docstring)."""
-        return self.free_bytes + self.inactive_bytes + self.speculative_bytes
+        """Free + file-backed (module docstring)."""
+        return self.free_bytes + self.file_backed_bytes
 
     def describe(self) -> str:
         return (
-            f"{format_gib(self.available_bytes)} available (free + inactive + speculative) "
+            f"{format_gib(self.available_bytes)} available (free + cached files) "
             f"of {format_gib(self.total_bytes)}, pressure {self.pressure.value}"
         )
 
@@ -147,21 +153,20 @@ _VM_STAT_LINE_RE = re.compile(r'^\s*"?([A-Za-z][A-Za-z -]*?)"?:\s+(\d+)\.?\s*$')
 class VmStatPages:
     page_size: int
     free: int
-    inactive: int
-    speculative: int
+    file_backed: int
 
 
 def parse_vm_stat(text: str) -> VmStatPages:
-    """`vm_stat`'s page size and its free, inactive and speculative page
-    counts. Raises `HostMemoryUnavailableError` when any of the four is
-    missing, rather than reading a missing line as zero."""
+    """`vm_stat`'s page size and its free and file-backed page counts.
+    Raises `HostMemoryUnavailableError` when any of the three is missing,
+    rather than reading a missing line as zero."""
     size = _PAGE_SIZE_RE.search(text)
     counts: dict[str, int] = {}
     for line in text.splitlines():
         match = _VM_STAT_LINE_RE.match(line)
         if match:
             counts[match.group(1).strip().lower()] = int(match.group(2))
-    wanted = ("pages free", "pages inactive", "pages speculative")
+    wanted = ("pages free", "file-backed pages")
     missing = [name for name in wanted if name not in counts]
     if size is None or missing:
         what = ", ".join(([] if size else ["page size"]) + missing)
@@ -169,8 +174,7 @@ def parse_vm_stat(text: str) -> VmStatPages:
     return VmStatPages(
         page_size=int(size.group(1)),
         free=counts["pages free"],
-        inactive=counts["pages inactive"],
-        speculative=counts["pages speculative"],
+        file_backed=counts["file-backed pages"],
     )
 
 
@@ -263,8 +267,7 @@ class SystemHostMemoryProbe:
         return HostMemory(
             total_bytes=sysctl_uint("hw.memsize"),
             free_bytes=pages.free * pages.page_size,
-            inactive_bytes=pages.inactive * pages.page_size,
-            speculative_bytes=pages.speculative * pages.page_size,
+            file_backed_bytes=pages.file_backed * pages.page_size,
             pressure=self.pressure(),
             kernel_free_percent=free_percent,
             swap_used_bytes=swap,

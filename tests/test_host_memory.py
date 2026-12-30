@@ -58,17 +58,12 @@ Swapouts:                                    1795586.
 """
 
 
-def test_vm_stat_free_inactive_and_speculative_pages_are_read_with_the_page_size() -> None:
+def test_vm_stat_free_and_file_backed_pages_are_read_with_the_page_size() -> None:
     pages = parse_vm_stat(VM_STAT_SAMPLE)
-    assert (pages.page_size, pages.free, pages.inactive, pages.speculative) == (
-        16384,
-        1356383,
-        839920,
-        192121,
-    )
+    assert (pages.page_size, pages.free, pages.file_backed) == (16384, 1356383, 1022568)
 
 
-@pytest.mark.parametrize("missing", ["Pages free", "Pages inactive", "Pages speculative"])
+@pytest.mark.parametrize("missing", ["Pages free", "File-backed pages"])
 def test_vm_stat_output_missing_a_count_is_refused_not_read_as_zero(missing: str) -> None:
     text = "\n".join(line for line in VM_STAT_SAMPLE.splitlines() if not line.startswith(missing))
     with pytest.raises(HostMemoryUnavailableError, match=missing.lower()):
@@ -80,18 +75,48 @@ def test_vm_stat_output_without_a_page_size_is_refused() -> None:
         parse_vm_stat(VM_STAT_SAMPLE.replace("page size of 16384 bytes", "no size here"))
 
 
-def test_available_memory_is_free_plus_inactive_plus_speculative() -> None:
+def test_available_memory_is_free_plus_cached_files() -> None:
     memory = HostMemory(
         total_bytes=64 * GIB,
         free_bytes=20 * GIB,
-        inactive_bytes=12 * GIB,
-        speculative_bytes=3 * GIB,
+        file_backed_bytes=15 * GIB,
         pressure=PressureLevel.NORMAL,
     )
     assert memory.available_bytes == 35 * GIB
     assert memory.describe() == (
-        "35.0 GiB available (free + inactive + speculative) of 64.0 GiB, pressure normal"
+        "35.0 GiB available (free + cached files) of 64.0 GiB, pressure normal"
     )
+
+
+def _host_of(free: int, active: int, inactive: int, speculative: int, file_backed: int) -> HostMemory:
+    pages = parse_vm_stat(
+        "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+        f"Pages free: {free}.\nPages active: {active}.\nPages inactive: {inactive}.\n"
+        f"Pages speculative: {speculative}.\nFile-backed pages: {file_backed}.\n"
+        f"Anonymous pages: {active + inactive + speculative - file_backed}.\n"
+    )
+    return HostMemory(
+        total_bytes=64 * GIB,
+        free_bytes=pages.free * pages.page_size,
+        file_backed_bytes=pages.file_backed * pages.page_size,
+        pressure=PressureLevel.NORMAL,
+    )
+
+
+def test_cached_files_on_the_active_list_are_available() -> None:
+    """The production host on 2026-12-30: 26.5 GiB free + inactive +
+    speculative, which refused every sync the boundary model's 21 + 8 GiB,
+    with 6 GiB more of cached files counted as busy."""
+    memory = _host_of(194872, 1371521, 1504321, 41068, file_backed=1938947)
+    assert memory.available_bytes / GIB == pytest.approx(32.56, abs=0.01)
+
+
+def test_inactive_memory_that_belongs_to_processes_is_not_available() -> None:
+    """20 GiB inactive, almost all of it processes' own memory: loading
+    into it would compress or swap them."""
+    gib = GIB // 16384
+    memory = _host_of(4 * gib, 20 * gib, 20 * gib, 0, file_backed=3 * gib)
+    assert memory.available_bytes == 7 * GIB
 
 
 def test_the_kernel_levels_are_libdispatchs_encoding() -> None:
@@ -146,7 +171,7 @@ def test_the_live_probe_agrees_with_sysctl_and_vm_stat() -> None:
     pages = parse_vm_stat(
         subprocess.run(["/usr/bin/vm_stat"], capture_output=True, text=True, check=True).stdout
     )
-    again = (pages.free + pages.inactive + pages.speculative) * pages.page_size
+    again = (pages.free + pages.file_backed) * pages.page_size
     assert abs(again - memory.available_bytes) < 4 * GIB
 
     used = re.search(r"used = ([\d.]+)M", _sysctl_text("vm.swapusage"))

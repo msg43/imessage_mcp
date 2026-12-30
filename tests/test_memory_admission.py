@@ -43,8 +43,7 @@ def memory(available_gib: float, pressure: PressureLevel = PressureLevel.NORMAL)
     return HostMemory(
         total_bytes=64 * GIB,
         free_bytes=int(available_gib * GIB),
-        inactive_bytes=0,
-        speculative_bytes=0,
+        file_backed_bytes=0,
         pressure=pressure,
     )
 
@@ -227,7 +226,7 @@ from imsg.memory_admission import MemoryAdmission, ModelRole, ReservationBook
 
 class Probe:
     def read(self):
-        return HostMemory(64 * GIB, 50 * GIB, 0, 0, PressureLevel.NORMAL)
+        return HostMemory(64 * GIB, 50 * GIB, 0, PressureLevel.NORMAL)
     def pressure(self):
         return PressureLevel.NORMAL
 
