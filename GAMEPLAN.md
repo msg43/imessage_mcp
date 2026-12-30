@@ -138,7 +138,8 @@ Also standing:
 **Open: the memory check (`2addb17`) is on main but must not be deployed yet (2026-12-30).** Its first production
 sync indexed everything, then reached warn memory pressure because the image tower loads while the text embedder
 is still resident. The host was put back on `22d576f` (detached; `git checkout main` returns it), so most syncs
-there skip indexing again. Needed first: unload the text embedder before the image tower loads. Images that can
+there skip indexing again. Fixed on branch `claude/memory-check-counts-file-cache`
+(`578e1e0`: the text embedder is unloaded first), not reviewed or deployed. Images that can
 never be read stay pending, so the tower loads on every sync that gets that far.
 
 **Deferred from the Fable review of the memory check (`2addb17`, 2026-12-30), not fixed.** The reviewer advises
