@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-30 — Memory check counts cached files; a memory-skipped sync still updates the word index
+
+On the production host most syncs from 22 to 30 Dec exited 75 without indexing. `imsg.host_memory` added up free,
+inactive and speculative pages, which left out cached files on the active list and counted processes' own
+inactive memory. It now counts free + file-backed pages: 32.3 GiB against 26.2 on the host at 14:21 EST, both
+read-only on the same moment. Model sizes, the 8 GiB reserve and the pressure limits are unchanged. Segmenting
+(29 GiB) then fits; embedding (32.9 GiB) was still 1.7 GiB short once the public server's promise is taken off.
+So `imsg sync` also applies waiting word-index events, which need no model, when it is refused memory: new
+messages are found by their words, and only semantic search waits for the embeddings.
+
 ## 2026-12-30 — Search dates move on when a tab is left open past midnight
 
 The Fable review of the 29 Dec change found that the boxes kept the day the page was loaded, so a tab
