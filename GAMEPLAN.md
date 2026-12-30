@@ -22,9 +22,9 @@ surfaces, a local one and a public one behind a tunnel.
 
 ## Current status (2026-12-30)
 
-- **Deployed.** The production host runs `03af0cc` with the package versions in `uv.lock`
-  (checked 2026-12-29). The follow-up `4b7e1ba` (search dates in a tab left open past
-  midnight) is on `main` and waits for the owner's yes to deploy. Full suite with a
+- **Deployed.** The production host runs `22d576f` with the package versions in `uv.lock`
+  (checked 2026-12-30), including `4b7e1ba` (search dates in a tab left open past
+  midnight). Full suite with a
   database at `4b7e1ba`, 2026-12-30: 3,205 passed, 2 skipped, 1 failed (the Contacts test
   listed under deferred items); Ruff clean.
 - **Background work is running.** The photo-import gate closed on 2026-10-26 (the
