@@ -61,6 +61,7 @@ from imsg.embed.provider import MultimodalEmbeddingProvider, TextEmbeddingProvid
 from imsg.embed.vector_codec import vector_literal
 from imsg.errors import EmbeddingError, ImageEmbeddingError
 from imsg.hashing import sha256_text
+from imsg.retrieval.idle_unload import release_freed_memory
 from imsg.textnorm import normalize_text
 from imsg.tokens import estimate_tokens
 
@@ -465,6 +466,18 @@ def _embed_multimodal(
     return written, skipped_no_frames, failed
 
 
+def _drop_text_model(text_provider: TextEmbeddingProvider) -> None:
+    """Free the text embedder before the image tower loads: every text row
+    is done by then, and the two resident together took the production
+    host to warn memory pressure (2026-12-30: 25 GiB in this process). A
+    provider holding no weights has no `unload`; one that has it loads
+    again by itself on its next embed."""
+    unload = getattr(text_provider, "unload", None)
+    if callable(unload):
+        unload()
+        release_freed_memory()
+
+
 def run_embed(
     conn: psycopg.Connection,
     text_provider: TextEmbeddingProvider,
@@ -534,6 +547,7 @@ def run_embed(
     skipped_no_frames = 0
     attachments_failed = 0
     if multimodal_provider is not None and stopper.reason is None:
+        _drop_text_model(text_provider)
         attachments_written, skipped_no_frames, attachments_failed = _embed_multimodal(
             conn, multimodal_provider, stopper
         )

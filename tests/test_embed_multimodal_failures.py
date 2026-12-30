@@ -141,3 +141,49 @@ def test_run_embed_reports_the_failed_count(
     assert report.attachments_embedded == 1
     assert report.attachments_failed == 1
     assert EmbedRunReport().attachments_failed == 0  # default keeps older constructors valid
+
+
+class _TextWithWeights(FakeTextEmbeddingProvider):
+    """A text provider that records when its weights are dropped."""
+
+    def __init__(self, events: list[str]) -> None:
+        super().__init__(dim=constants.PRIMARY_EMBEDDING_DIM)
+        self._events = events
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self._events.append("text embedded")
+        return super().embed_documents(texts)
+
+    def unload(self) -> None:
+        self._events.append("text model dropped")
+
+
+def test_the_text_model_is_dropped_before_the_image_tower_loads(
+    recorded: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both resident at once took the production host to warn memory
+    pressure on 2026-12-30."""
+    events: list[str] = []
+    monkeypatch.setattr(pipeline, "_pending_segments", lambda conn: [(1, "hello", "sha")])
+    monkeypatch.setattr(pipeline, "_pending_chunks", lambda conn: [])
+
+    def embed_rows(conn: Any, provider: Any, rows: Any, *args: Any) -> int:
+        provider.embed_documents([text for _, text, _ in rows])
+        return len(rows)
+
+    monkeypatch.setattr(pipeline, "_embed_segments", embed_rows)
+    monkeypatch.setattr(
+        pipeline, "release_freed_memory", lambda: events.append("memory handed back")
+    )
+    recorded["images"] = [(1, str(tmp_path / "ok.jpg"), "sha-1")]
+
+    class _Multimodal(_Provider):
+        dim = constants.MULTIMODAL_EMBEDDING_DIM
+
+        def embed_images(self, image_paths: list[Path]) -> list[list[float]]:
+            events.append("image tower used")
+            return super().embed_images(image_paths)
+
+    run_embed(object(), _TextWithWeights(events), multimodal_provider=_Multimodal())  # type: ignore[arg-type]
+
+    assert events == ["text embedded", "text model dropped", "memory handed back", "image tower used"]
