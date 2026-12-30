@@ -22,7 +22,7 @@ surfaces, a local one and a public one behind a tunnel.
 
 ## Current status (2026-12-30)
 
-- **Deployed.** The production host runs `22d576f` with the package versions in `uv.lock`
+- **Deployed.** The production host runs `ede2b3f` with the package versions in `uv.lock`
   (checked 2026-12-30), including `4b7e1ba` (search dates in a tab left open past
   midnight). Full suite with a
   database at `4b7e1ba`, 2026-12-30: 3,205 passed, 2 skipped, 1 failed (the Contacts test
@@ -135,12 +135,11 @@ Also standing:
    private design-record repo); Phase 6 acceptance (a pilot with one outside user, tracked
    in the private design-record repo); Phase 7 needs a cloud destination the owner chooses.
 
-**Open: the memory check (`2addb17`) is on main but must not be deployed yet (2026-12-30).** Its first production
-sync indexed everything, then reached warn memory pressure because the image tower loads while the text embedder
-is still resident. The host was put back on `22d576f` (detached; `git checkout main` returns it), so most syncs
-there skip indexing again. `578e1e0` unloads the text
-embedder first; it is reviewed, and its first production sync still has to prove it. Images that can
-never be read stay pending, so the tower loads on every sync that gets that far.
+**Open: the memory check has not been seen on a tight day (2026-12-30).** Live since 16:08 EST with the text
+embedder unloaded before the image tower. Two syncs peaked at 13 GB, but with 35 to 37 GiB available and without the
+boundary model; at 32 GiB, as earlier that day, embedding is still refused and only the word index updates.
+`memory.footprints.embed_bytes` (24.9 GiB) dates from when both models were resident; measure a large batch, then
+lower it. Images that can never be read stay pending, so the image tower loads on every full sync.
 
 **Deferred from the Fable review of the memory check (`2addb17`, 2026-12-30), not fixed.** The reviewer advises
 fixing the first two before relying on the word-index step.

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 — Memory check and text embedder unload live on the production host
+
+`ede2b3f` since 16:08 EST. The syncs at 16:22 and 16:38 both loaded the image tower and finished (exit 0): process
+peak 13 GB by `footprint` against 25 on the first try, no pressure warning in 365 samples, swap flat. Neither run
+needed the boundary model, and the host had 35 to 37 GiB available, so the tight case is not proven yet.
+
 ## 2026-12-30 — First sync on the new memory check indexed everything, then ran the host short; put back
 
 The production host ran `09cc491` from 14:50 to 14:55 EST. Its one sync segmented and embedded every waiting
