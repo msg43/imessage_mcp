@@ -20,6 +20,12 @@ Entry format:
 - **What was built:** <commit, file or "not built yet">
 ```
 
+## 2026-12-30: the memory check counts free plus cached files
+
+- **Decided by:** the owner ("Build the fix"), over moving indexing to another machine or a hosted service.
+- **Why:** the old sum left out cached files on the active list, so most syncs on the production host skipped indexing for nine days.
+- **What was built:** `2addb17`. The 8 GiB reserve, the model sizes and the pressure limits are unchanged; a sync refused memory also updates the word index.
+
 ## 2026-12-29: a new search covers sent and received, over the last year
 
 - **Decided by:** the owner.

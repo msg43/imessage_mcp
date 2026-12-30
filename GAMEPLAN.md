@@ -135,10 +135,21 @@ Also standing:
    private design-record repo); Phase 6 acceptance (a pilot with one outside user, tracked
    in the private design-record repo); Phase 7 needs a cloud destination the owner chooses.
 
-**Open: embedding still does not always fit in memory (2026-12-30).** The corrected memory check is on branch
-`claude/memory-check-counts-file-cache`, not reviewed or deployed. With it, segmenting fits on the production host
+**Open: embedding still does not always fit in memory (2026-12-30).** With the corrected
+memory check (`2addb17`), segmenting fits on the production host
 and embedding was 1.7 GiB short, so semantic search of new messages can still lag. `memory.footprints.embed_bytes`
 (24.9 GiB) comes from a crash report, not a measured run; measure it before changing it.
+
+**Deferred from the Fable review of the memory check (`2addb17`, 2026-12-30), not fixed.** The reviewer advises
+fixing the first two before relying on the word-index step.
+
+- `cli.py` `_SyncHeavySteps.begin`, `_segment_fn`: a word-index error during a memory skip (such as SQLite busy)
+  ends the sync with exit 1 instead of 75, and later sources skip their light work that run.
+- `cli.py` `_segment_fn`: when segmenting stops part way, the word index updates before the model is unloaded.
+- `host_memory.py` docstring: macOS keeps a floor of cached files (`vm.vm_page_filecache_min`), so a large load can
+  compress other processes' idle memory first; the text says it cannot.
+- `tests/test_cli_memory_aware.py`: no test covers the part-way stop, a word-index error, or `_segment_fn`'s dry run.
+- `README.md`, `model_smoke.py` and the `sync` help still describe the old sum or leave out the word-index step.
 
 **Deferred from the Fable review of the search defaults (`03af0cc`, 2026-12-30), not fixed.**
 
