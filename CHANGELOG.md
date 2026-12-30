@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-30 — Search dates move on when a tab is left open past midnight
+
+The Fable review of the 29 Dec change found that the boxes kept the day the page was loaded, so a tab
+used the next day searched only up to the day before and missed newer messages without saying so.
+Boxes that hold the last year are now marked (`date_boxes` in `html.py`), and `app.js` moves them to
+today when the form is sent. It covers the search bar, results opened on the default dates, and the
+Timeline, which had the same fault since 14 Dec. A date typed or cleared by hand is left alone.
+
 ## 2026-12-29 — A new search starts with the last year filled in
 
 The 14 Dec change set the Timeline's dates only; the main search page still opened with both boxes

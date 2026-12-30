@@ -20,12 +20,13 @@ encrypted volume; a filtered subset can be exported to an external search index.
 Answers come from hybrid retrieval (full text, semantic, rerank) through two MCP
 surfaces, a local one and a public one behind a tunnel.
 
-## Current status (2026-11-23)
+## Current status (2026-12-30)
 
-- **Deployed.** The production host runs `main` at `40dd39f`, the same commit as
-  GitHub `main`, with a clean checkout (checked 2026-11-23). CI on that commit
-  passed on 2026-11-11. Full suite with no database, on the branch tip,
-  2026-11-23 (Python 3.14): 2,433 passed, 730 skipped, 0 failed; Ruff clean.
+- **Deployed.** The production host runs `03af0cc` with the package versions in `uv.lock`
+  (checked 2026-12-29). The follow-up `4b7e1ba` (search dates in a tab left open past
+  midnight) is on `main` and waits for the owner's yes to deploy. Full suite with a
+  database at `4b7e1ba`, 2026-12-30: 3,205 passed, 2 skipped, 1 failed (the Contacts test
+  listed under deferred items); Ruff clean.
 - **Background work is running.** The photo-import gate closed on 2026-10-26 (the
   owner confirmed; the 2026-10-28 deploy record says so). The last "heavy work
   paused" sync exit (76) was 2026-10-28. Since 2026-10-29 every scheduled sync has
@@ -133,6 +134,19 @@ Also standing:
    the `imsg identity merge-filtered-twins` run on the production index is tracked in the
    private design-record repo); Phase 6 acceptance (a pilot with one outside user, tracked
    in the private design-record repo); Phase 7 needs a cloud destination the owner chooses.
+
+**Deferred from the Fable review of the search defaults (`03af0cc`, 2026-12-30), not fixed.**
+
+- `html.py` `new_search_form`: the folded search bar on other pages puts the one-year limit back after
+  the owner cleared it, and an empty result does not say that dates limited it.
+- `app.py` thread view `back_url`: "Results" opened in a new tab drops the dates and searches all of them.
+- `app.py` `search_view`: Search with no words lists the last year (up to 20,000 messages) instead of
+  going home.
+- `tests/test_search_page_browse.py`: the Timeline default check can pass off the search bar's boxes, six
+  replaced search bars have no test, and two tests fail on 29 February or across midnight.
+- `cases.py` saved-search match: a saved search without dates is not recognised when typed on the home page.
+- Not from the review: `tests/test_identity.py::test_default_contacts_importer_degrades_loudly_when_unauthorized`
+  fails on any Mac where Contacts access is allowed.
 
 **Open decisions (owner unless noted).**
 
