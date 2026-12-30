@@ -431,6 +431,27 @@
     }
   }
 
+  // ---------------------------------------------------------------- dates that mean "the last year"
+
+  function isoDay(timeZone) {
+    const parts = {};
+    new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date()).forEach((part) => { parts[part.type] = part.value; });
+    return parts.year + "-" + parts.month + "-" + parts.day;
+  }
+
+  // Marked date boxes hold the last year as of when the page was loaded.
+  // Before a form is sent they move on to today, so a tab left open past
+  // midnight does not miss newer messages. Only the `value` attribute is
+  // set: the browser ignores it in a box the owner has typed in or cleared.
+  document.addEventListener("submit", (event) => {
+    event.target.querySelectorAll("input[data-last-year]").forEach((input) => {
+      const today = isoDay(input.dataset.tz);
+      const yearAgo = (Number(today.slice(0, 4)) - 1) + today.slice(4).replace("-02-29", "-02-28");
+      input.setAttribute("value", input.dataset.lastYear === "from" ? yearAgo : today);
+    });
+  });
+
   // ---------------------------------------------------------------- misc clicks
 
   document.addEventListener("click", (event) => {

@@ -50,7 +50,7 @@ from imsg.search_page.labels import (
 from imsg.search_page.search import CHANNEL_LABELS, Hit
 from imsg.search_page.threads import AttachmentView, ChatView, MessageView
 
-STATIC_VERSION = "8"
+STATIC_VERSION = "9"
 _URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 
 
@@ -318,6 +318,23 @@ def new_search(timezone: str, *, query: str = "") -> FormState:
     return FormState(query=query, date_from=first.isoformat(), date_to=last.isoformat())
 
 
+def date_boxes(date_from: str, date_to: str, *, timezone: str) -> str:
+    """The From and To boxes of a search or browse form. Boxes that hold
+    the last year are marked, and the page script moves them on to the day
+    the form is sent: a tab left open past midnight would otherwise search
+    only up to the day it was loaded and miss everything newer."""
+    first, last = last_year(timezone)
+    rolling = (date_from, date_to) == (first.isoformat(), last.isoformat())
+
+    def mark(end: str) -> str:
+        return f' data-last-year="{end}" data-tz="{esc(timezone)}"' if rolling else ""
+
+    return (
+        f'<label>From <input type="date" name="from" value="{esc(date_from)}"{mark("from")}></label>'
+        f'<label>To <input type="date" name="to" value="{esc(date_to)}"{mark("to")}></label>'
+    )
+
+
 def _option(value: str, label: str, current: str) -> str:
     selected = " selected" if value == current else ""
     return f'<option value="{esc(value)}"{selected}>{esc(label)}</option>'
@@ -326,6 +343,7 @@ def _option(value: str, label: str, current: str) -> str:
 def search_form(
     form: FormState,
     *,
+    timezone: str,
     semantic_available: bool,
     csrf_token: str,
     thread_title: str | None = None,
@@ -380,9 +398,8 @@ def search_form(
         + _option("group", "Groups", form.chat_kind)
         + "</select></label>"
         '<datalist id="people-list"></datalist>'
-        f'<label>From <input type="date" name="from" value="{esc(form.date_from)}"></label>'
-        f'<label>To <input type="date" name="to" value="{esc(form.date_to)}"></label>'
-        '<label>Attachments <select name="att">'
+        + date_boxes(form.date_from, form.date_to, timezone=timezone)
+        + '<label>Attachments <select name="att">'
         + _option("any", "Any", form.attachments)
         + _option("with", "With attachments", form.attachments)
         + _option("without", "Without", form.attachments)
@@ -407,6 +424,7 @@ def new_search_form(ctx: PageContext, *, query: str = "") -> str:
     filters stay folded: the Timeline and Media have date boxes of their own."""
     return search_form(
         new_search(ctx.timezone, query=query),
+        timezone=ctx.timezone,
         semantic_available=ctx.semantic_available,
         csrf_token=ctx.csrf_token,
         filters_open=False,
@@ -1145,6 +1163,7 @@ def search_page(
         body_class="page-search",
         topbar=search_form(
             form,
+            timezone=ctx.timezone,
             semantic_available=ctx.semantic_available,
             csrf_token=ctx.csrf_token,
             thread_title=thread_title,
@@ -1421,7 +1440,7 @@ class BrowseForm:
         return f"{path}?{urlencode(params)}" if params else path
 
 
-def _browse_filters(form: BrowseForm, *, action: str, media: bool) -> str:
+def _browse_filters(form: BrowseForm, *, action: str, media: bool, timezone: str) -> str:
     words = (
         ""
         if media
@@ -1433,8 +1452,7 @@ def _browse_filters(form: BrowseForm, *, action: str, media: bool) -> str:
     )
     return (
         f'<form class="browse-form" method="get" action="{esc(action)}"><div class="row filter-row">'
-        f'<label>From <input type="date" name="from" value="{esc(form.date_from)}"></label>'
-        f'<label>To <input type="date" name="to" value="{esc(form.date_to)}"></label>'
+        f"{date_boxes(form.date_from, form.date_to, timezone=timezone)}"
         f'<label>With <input type="text" name="people" list="people-list" class="people-input" '
         f'value="{esc(form.people)}" placeholder="name, name" autocomplete="off"></label>'
         f'<label>Sent by <input type="text" name="sender" value="{esc(form.sender)}" '
@@ -1519,7 +1537,7 @@ def timeline_page(
         else ""
     )
     body = (
-        f'<section class="browse"><h1>Timeline</h1>{_browse_filters(form, action="/timeline", media=False)}'
+        f'<section class="browse"><h1>Timeline</h1>{_browse_filters(form, action="/timeline", media=False, timezone=ctx.timezone)}'
         f"{error_html}<p class=\"browse-heading\">{esc(heading)}</p>{days_html}"
         f'<div id="results" class="results timeline">{rows_html}{sentinel}</div></section>'
     )
@@ -1594,7 +1612,7 @@ def media_page(
     )
     empty = "" if tiles_html else '<p class="empty">No files match.</p>'
     body = (
-        f'<section class="browse"><h1>Media</h1>{_browse_filters(form, action="/media", media=True)}'
+        f'<section class="browse"><h1>Media</h1>{_browse_filters(form, action="/media", media=True, timezone=ctx.timezone)}'
         f'{error_html}<nav class="chips" aria-label="Type">{"".join(chips)}</nav>{empty}'
         f'<div id="results" class="results media-grid">{tiles_html}{sentinel}</div></section>'
     )
