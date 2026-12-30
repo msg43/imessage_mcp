@@ -17,7 +17,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -300,6 +300,24 @@ class FormState:
         return f"{path}?{urlencode(self.params(**overrides))}"
 
 
+def last_year(timezone: str) -> tuple[date, date]:
+    """The dates a new search and the Timeline start with: one year back
+    through today, by the owner's local calendar."""
+    today = datetime.now(ZoneInfo(timezone)).date()
+    try:
+        return today.replace(year=today.year - 1), today
+    except ValueError:  # today is 29 Feb and last year had no 29 Feb
+        return today.replace(year=today.year - 1, day=28), today
+
+
+def new_search(timezone: str, *, query: str = "") -> FormState:
+    """A search not yet run: sent and received, over the last year. Only
+    the boxes are filled in. A `/search` URL without dates still means
+    every date, so cleared boxes, saved searches and links keep working."""
+    first, last = last_year(timezone)
+    return FormState(query=query, date_from=first.isoformat(), date_to=last.isoformat())
+
+
 def _option(value: str, label: str, current: str) -> str:
     selected = " selected" if value == current else ""
     return f'<option value="{esc(value)}"{selected}>{esc(label)}</option>'
@@ -311,9 +329,13 @@ def search_form(
     semantic_available: bool,
     csrf_token: str,
     thread_title: str | None = None,
+    filters_open: bool | None = None,
 ) -> str:
     """`thread_title`: the conversation's name when the search is limited
-    to one (`form.thread`)."""
+    to one (`form.thread`). `filters_open`: whether the filters show; by
+    default, when the form has any."""
+    if filters_open is None:
+        filters_open = form.has_filters and not (form.thread and len(form.filter_params()) == 1)
     sorts = [("relevance", "Best match"), ("date", "Newest first")]
     if semantic_available:
         sorts.append(("rerank", "Best match, reranked"))
@@ -336,7 +358,7 @@ def search_form(
         "</div>"
         f"{only_in}"
         '<div class="row second-row"><details class="filters"'
-        + (" open" if form.has_filters and not (form.thread and len(form.filter_params()) == 1) else "")
+        + (" open" if filters_open else "")
         + "><summary>Filters</summary>"
         '<div class="row filter-row">'
         '<label title="Conversations every listed person is in">People in the conversation '
@@ -377,6 +399,17 @@ def search_form(
         f'<input type="hidden" name="csrf_token" value="{esc(csrf_token)}">'
         '<button type="submit" class="link">Sign out</button></form>'
         "</header>"
+    )
+
+
+def new_search_form(ctx: PageContext, *, query: str = "") -> str:
+    """The search bar on a page that is not a search's own results. Its
+    filters stay folded: the Timeline and Media have date boxes of their own."""
+    return search_form(
+        new_search(ctx.timezone, query=query),
+        semantic_available=ctx.semantic_available,
+        csrf_token=ctx.csrf_token,
+        filters_open=False,
     )
 
 
@@ -1078,12 +1111,13 @@ def search_page(
     if status is not None and status.total_hits == 0 and status.semantic_state != "pending":
         empty = '<p class="empty">No messages match.</p>'
     intro = ""
-    if not form.query and not form.has_filters and not error:
+    if status is None and not error:  # the home page: nothing searched yet
         intro = (
             '<section class="intro"><p>Every message, every attachment. Words match whole words; '
             '<code>"quoted text"</code> matches exact text anywhere; emoji work too. Results are '
             "grouped by conversation; semantic matches arrive a moment after the text matches. "
-            "Leave the words empty and set a filter to list every message it keeps.</p></section>"
+            "Leave the words empty and set a filter to list every message it keeps. "
+            "The dates start at the last year; clear both to search everything.</p></section>"
         )
     elif not form.query and status is not None and (form.date_from or form.date_to):
         timeline = BrowseForm(
@@ -1168,9 +1202,7 @@ def thread_page(
         f'data-group="{"1" if chat.kind == "group" else "0"}"{q_attr}>'
         f'{older}<div class="messages">{messages_html}</div>{newer}</div>'
     )
-    topbar = search_form(
-        FormState(query=query), semantic_available=ctx.semantic_available, csrf_token=ctx.csrf_token
-    )
+    topbar = new_search_form(ctx, query=query)
     return layout(ctx, body, body_class="page-thread", topbar=topbar)
 
 
@@ -1279,11 +1311,7 @@ def grading_page(
         + more
         + "</section>"
     )
-    topbar = search_form(
-        FormState(query=graded.query_text),
-        semantic_available=ctx.semantic_available,
-        csrf_token=ctx.csrf_token,
-    )
+    topbar = new_search_form(ctx, query=graded.query_text)
     return layout(ctx, body_html, body_class="page-grading", topbar=topbar)
 
 
@@ -1356,7 +1384,7 @@ def labels_page(
         f"<h2>Graded searches</h2>{lists_html}"
         f"<h2>Labelled queries</h2>{table}</section>"
     )
-    topbar = search_form(FormState(), semantic_available=ctx.semantic_available, csrf_token=ctx.csrf_token)
+    topbar = new_search_form(ctx)
     return layout(ctx, body, body_class="page-labels", topbar=topbar)
 
 
@@ -1495,7 +1523,7 @@ def timeline_page(
         f"{error_html}<p class=\"browse-heading\">{esc(heading)}</p>{days_html}"
         f'<div id="results" class="results timeline">{rows_html}{sentinel}</div></section>'
     )
-    topbar = search_form(FormState(), semantic_available=ctx.semantic_available, csrf_token=ctx.csrf_token)
+    topbar = new_search_form(ctx)
     return layout(ctx, body, body_class="page-timeline", topbar=topbar)
 
 
@@ -1570,7 +1598,7 @@ def media_page(
         f'{error_html}<nav class="chips" aria-label="Type">{"".join(chips)}</nav>{empty}'
         f'<div id="results" class="results media-grid">{tiles_html}{sentinel}</div></section>'
     )
-    topbar = search_form(FormState(), semantic_available=ctx.semantic_available, csrf_token=ctx.csrf_token)
+    topbar = new_search_form(ctx)
     return layout(ctx, body, body_class="page-media", topbar=topbar)
 
 
@@ -1662,7 +1690,7 @@ def cases_page(ctx: PageContext, *, cases: Sequence[CaseSummary], error: str | N
         'searches that found them. "Add to case" adds to the open case.</p>'
         f"{table}{create}</section>"
     )
-    topbar = search_form(FormState(), semantic_available=ctx.semantic_available, csrf_token=ctx.csrf_token)
+    topbar = new_search_form(ctx)
     return layout(ctx, body, body_class="page-cases", topbar=topbar)
 
 
@@ -1832,7 +1860,7 @@ def case_page(
         f"<h2>Saved searches</h2>{searches_html}"
         f"<h2>Download</h2>{download}{delete}</section>"
     )
-    topbar = search_form(FormState(), semantic_available=ctx.semantic_available, csrf_token=ctx.csrf_token)
+    topbar = new_search_form(ctx)
     return layout(ctx, body, body_class="page-case", topbar=topbar)
 
 
@@ -1939,7 +1967,7 @@ def saved_page(
         + '<p class="muted">A download is a copy outside the encrypted volume. It goes only to '
         "this browser; keep it somewhere safe.</p></section>"
     )
-    topbar = search_form(FormState(), semantic_available=ctx.semantic_available, csrf_token=ctx.csrf_token)
+    topbar = new_search_form(ctx)
     return layout(ctx, body, body_class="page-saved", topbar=topbar)
 
 

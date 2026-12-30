@@ -20,6 +20,12 @@ Entry format:
 - **What was built:** <commit, file or "not built yet">
 ```
 
+## 2026-12-29: a new search covers sent and received, over the last year
+
+- **Decided by:** the owner.
+- **Why:** the owner asked for it; the 14 Dec change had covered only the Timeline.
+- **What was built:** `new_search` and `last_year` in `src/imsg/search_page/html.py`. The default fills the boxes only; a `/search` link without dates still means every date.
+
 ## 2026-12-03: the search page password minimum is 8 characters
 
 - **Decided by:** Matthew Greer

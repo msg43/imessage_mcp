@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2026-12-29 — A new search starts with the last year filled in
+
+The 14 Dec change set the Timeline's dates only; the main search page still opened with both boxes
+blank. The home page and the search bar on every other page now start with From one year ago, To
+today and "Sent and received" (`new_search` in `html.py`, sharing `last_year` with the Timeline).
+Only the boxes are filled in: cleared boxes, saved searches and `/search` links without dates still
+cover every date. A search graded with the dates left in counts as filtered, so `imsg eval run`
+cannot score it; clear the dates before grading.
+
 ## 2026-12-26 — Dependency security updates
 
 `uv.lock` moves the packages GitHub flagged to patched releases. `transformers` stays on 5.24.1: the 5.25 fix needs `huggingface-hub` 2.x, and the flaw is in `transformers serve`, which this repo does not run.

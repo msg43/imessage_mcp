@@ -822,7 +822,7 @@ def home(request: Request) -> Response:
     return HTMLResponse(
         views.search_page(
             ctx,
-            form=views.FormState(),
+            form=views.new_search(ctx.timezone),
             status=None,
             results="",
             error=None,
@@ -1329,17 +1329,6 @@ def _resolve_browse_filters(
     )
 
 
-def _default_browse_range(timezone: str) -> tuple[date, date]:
-    """The Timeline's dates when none are typed: one year back through
-    today, by the owner's local calendar. One day (the latest) made a typed
-    search word look in a single day and come back empty."""
-    today = datetime.now(ZoneInfo(timezone)).date()
-    try:
-        return today.replace(year=today.year - 1), today
-    except ValueError:  # today is 29 Feb and last year had no 29 Feb
-        return today.replace(year=today.year - 1, day=28), today
-
-
 def _range_heading(first: date, last: date, total: int, conversations: int) -> str:
     def label(d: date) -> str:
         return d.strftime("%a %d %b %Y")
@@ -1363,7 +1352,7 @@ def timeline_view(request: Request) -> Response:
         with deps.pool.connection() as pg:
             filters, first, last = _resolve_browse_filters(pg, form, tz)
             if first is None and last is None:
-                first, last = _default_browse_range(tz)
+                first, last = views.last_year(tz)
                 start, end = browse.day_bounds(first, last, tz)
                 filters = dataclasses.replace(filters, start=start, end=end)
                 form = dataclasses.replace(form, date_from=first.isoformat(), date_to=last.isoformat())

@@ -15,7 +15,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -32,6 +32,7 @@ from _search_page_fixtures import (
     page_settings,
     tiny_png,
 )
+from imsg.search_page.html import last_year
 from imsg.search_page.threads import attachment_kind
 
 pytestmark = pytest.mark.skipif(not REACHABLE, reason=SKIP_REASON)
@@ -260,3 +261,48 @@ def test_the_sql_kind_matches_the_page_kind(corpus: Corpus, mime: str | None, fi
         )
         row = cur.fetchone()
     assert row is not None and row[0] == attachment_kind(mime, filename)
+
+
+def test_a_new_search_starts_with_sent_and_received_over_the_last_year(corpus: Corpus) -> None:
+    owner = corpus.person("Owner", owner=True)
+    alice = corpus.person("Alice Example")
+    chat = corpus.chat([owner, alice])
+    now = datetime.now(UTC)
+    corpus.segment(chat, [(now - timedelta(days=2), alice, "lumber arrives soon")])
+    corpus.segment(chat, [(now - timedelta(days=200), None, "lumber quote please")])
+    corpus.segment(chat, [(now - timedelta(days=500), alice, "lumber order from long ago")])
+    client = _client(corpus)
+    today = now.astimezone(ZoneInfo("America/New_York")).date()
+    first, last = last_year("America/New_York")
+    assert (first, last) == (today.replace(year=today.year - 1), today)
+    home = client.get("/").text  # type: ignore[attr-defined]
+    for page in (home, client.get("/saved").text, client.get("/labels").text):  # type: ignore[attr-defined]
+        assert f'name="from" value="{first.isoformat()}"' in page
+        assert f'name="to" value="{last.isoformat()}"' in page
+        assert '<option value="any" selected>Sent and received</option>' in page
+    assert '<details class="filters" open>' in home  # the date limit is in plain sight
+    assert 'class="intro"' in home
+
+    def search(**dates: str) -> str:
+        page = client.get("/search", params={"q": "lumber", "dir": "any", **dates})  # type: ignore[attr-defined]
+        assert page.status_code == 200
+        return re.sub(r"</?mark>", "", page.text)
+
+    submitted = search(**{"from": first.isoformat(), "to": last.isoformat()})
+    assert "lumber arrives soon" in submitted and "lumber quote please" in submitted
+    assert "from long ago" not in submitted
+    # Cleared boxes, and links that never had dates, search every date and
+    # do not get the default dates put back.
+    for everything in (search(**{"from": "", "to": ""}), search()):
+        assert "from long ago" in everything
+        assert 'name="from" value=""' in everything and 'name="to" value=""' in everything
+
+
+def test_the_last_year_from_a_leap_day_starts_on_28_february(monkeypatch: pytest.MonkeyPatch) -> None:
+    class LeapDay(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> LeapDay:
+            return cls(2028, 2, 29, 12, 0, tzinfo=tz)
+
+    monkeypatch.setattr("imsg.search_page.html.datetime", LeapDay)
+    assert last_year("America/New_York") == (date(2027, 2, 28), date(2028, 2, 29))
