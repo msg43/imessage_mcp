@@ -138,8 +138,8 @@ Also standing:
 **Open: the memory check (`2addb17`) is on main but must not be deployed yet (2026-12-30).** Its first production
 sync indexed everything, then reached warn memory pressure because the image tower loads while the text embedder
 is still resident. The host was put back on `22d576f` (detached; `git checkout main` returns it), so most syncs
-there skip indexing again. Fixed on branch `claude/memory-check-counts-file-cache`
-(`578e1e0`: the text embedder is unloaded first), not reviewed or deployed. Images that can
+there skip indexing again. `578e1e0` unloads the text
+embedder first; it is reviewed, and its first production sync still has to prove it. Images that can
 never be read stay pending, so the tower loads on every sync that gets that far.
 
 **Deferred from the Fable review of the memory check (`2addb17`, 2026-12-30), not fixed.** The reviewer advises
@@ -152,6 +152,14 @@ fixing the first two before relying on the word-index step.
   compress other processes' idle memory first; the text says it cannot.
 - `tests/test_cli_memory_aware.py`: no test covers the part-way stop, a word-index error, or `_segment_fn`'s dry run.
 - `README.md`, `model_smoke.py` and the `sync` help still describe the old sum or leave out the word-index step.
+
+**Deferred from the Fable review of the unload (`578e1e0`, 2026-12-30), not fixed.**
+
+- `pe_core_multimodal.py` `_bring_up`: loading the image tower may briefly take about 18 GiB (a CPU copy, then the
+  device copy), estimated from a 1 GiB test; not measured at full size.
+- `pipeline.py` `_drop_text_model` logs nothing, so a log cannot show how much it freed.
+- `test_embed_multimodal_failures.py`: the test would miss a drop that came before the chunk pass.
+- 25 GiB in the comment and CHANGELOG was read off `footprint`, which prints "GB"; the unit is unchecked.
 
 **Deferred from the Fable review of the search defaults (`03af0cc`, 2026-12-30), not fixed.**
 
